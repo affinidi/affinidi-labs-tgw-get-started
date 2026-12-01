@@ -183,66 +183,11 @@ def _extract_forward_text(text: str) -> str:
 
 
 # ── Peer A2A forwarding (raw httpx) ──────────────────────────────────────────
-_peer_legacy_cache: dict = {}
-
-
-def _card_is_legacy(card: dict) -> bool:
-    """A card advertising any 1.0 interface is spoken to in 1.0; otherwise 0.3."""
-    for iface in card.get("supportedInterfaces") or []:
-        if str(iface.get("protocolVersion", "")).startswith("1."):
-            return False
-    return True
-
-
-async def _peer_is_legacy(headers: dict) -> bool:
-    """Discover the peer's A2A version from its agent card (cached; falls back to own mode)."""
-    if "legacy" in _peer_legacy_cache:
-        return _peer_legacy_cache["legacy"]
-    base = PEER_AGENT_URL.rstrip("/")
-    async with httpx.AsyncClient(timeout=10.0) as client:
-        for path in ("/.well-known/agent-card.json", "/.well-known/agent.json"):
-            try:
-                resp = await client.get(base + path, headers=headers)
-                if resp.status_code == 200:
-                    legacy = _card_is_legacy(resp.json())
-                    logger.info(f"[{AGENT_NAME}] Peer card {base + path}: "
-                                f"{'v0.3' if legacy else 'v1.0'}")
-                    _peer_legacy_cache["legacy"] = legacy
-                    return legacy
-                logger.warning(f"[{AGENT_NAME}] Peer card {base + path} -> {resp.status_code}")
-            except Exception as exc:
-                logger.warning(f"[{AGENT_NAME}] Peer card fetch failed {base + path}: {exc}")
-    logger.warning(f"[{AGENT_NAME}] Peer card unavailable; using own mode")
-    return A2A_LEGACY_MODE
-
-
-def _build_peer_request(msg_text: str, legacy: bool) -> tuple[str, dict, dict]:
-    """Return (url, extra_headers, JSON-RPC payload) for the peer's protocol."""
+def _build_peer_request(msg_text: str) -> tuple[str, dict, dict]:
+    """Return (url, extra_headers, JSON-RPC payload) for A2A 1.0."""
     request_id = str(uuid.uuid4())
     message_id = uuid.uuid4().hex
     identity_meta = {IDENTITY_EXT_URI: get_agent_identity(AGENT_NAME)}
-
-    if legacy:
-        # A2A v0.3 envelope (no A2A-Version header ⇒ peer treats it as 0.3)
-        message = {
-            "role": "user",
-            "kind": "message",
-            "messageId": message_id,
-            "contextId": uuid.uuid4().hex,
-            "parts": [{
-                "kind": "data",
-                "data": {"action": "send:message", "text": msg_text},
-            }],
-            "extensions": [IDENTITY_EXT_URI],
-            "metadata": identity_meta,
-        }
-        payload = {
-            "jsonrpc": "2.0",
-            "id": request_id,
-            "method": "message/send",
-            "params": {"message": message},
-        }
-        return PEER_AGENT_URL.rstrip("/") + "/a2a/tasks/send", {}, payload
 
     # A2A 1.0 (protobuf JSON): PascalCase method, ROLE_* enum, parts without `kind`
     message = {
@@ -275,10 +220,8 @@ async def _forward_to_peer(user_text: str, auth_header: str, outbound: Optional[
     if transit := gw.get("x-transit-token"):
         headers["x-transit-token"] = transit
 
-    legacy = await _peer_is_legacy(
-        {k: v for k, v in headers.items() if k != "Content-Type"})
     peer_url, extra_headers, payload = _build_peer_request(
-        _extract_forward_text(user_text), legacy)
+        _extract_forward_text(user_text))
     headers.update(extra_headers)
 
     logger.info(f"[{AGENT_NAME}] Forwarding to {PEER_AGENT_NAME} @ {peer_url}")
