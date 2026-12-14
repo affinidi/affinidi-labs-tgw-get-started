@@ -65,19 +65,24 @@ Establish governed MCP and A2A connections by routing clients through the Agent 
   - [What is the Agent Gateway?](#what-is-the-agent-gateway)
   - [Prerequisites](#prerequisites-1)
   - [Setup Agent Gateway](#setup-agent-gateway)
+    - [Option A: Managed Agent Gateway (Affinidi Developer Portal)](#option-a-managed-agent-gateway-affinidi-developer-portal)
+    - [Option B: Run Agent Gateway yourself with Docker](#option-b-run-agent-gateway-yourself-with-docker)
   - [Copilot Studio Agent via Agent Gateway](#copilot-studio-agent-via-agent-gateway)
   - [MCP Server via Agent Gateway](#mcp-server-via-agent-gateway)
     - [Optional: Enable Authentication on the MCP Surface Route](#optional-enable-authentication-on-the-mcp-surface-route)
   - [A2A Server via Agent Gateway](#a2a-server-via-agent-gateway)
   - [A2A Vertex AI Agent via Agent Gateway](#a2a-vertex-ai-agent-via-agent-gateway)
   - [Create Identity for Your Agent or MCP Server](#create-identity-for-your-agent-or-mcp-server)
+  - [Configuring MCP Caller Identity and Server (Managed) Identity](#configuring-mcp-caller-identity-and-server-managed-identity)
   - [Sample MCP Request & Response Messages](#sample-mcp-request--response-messages)
 - [Part 3: A2A Agent Identity — Decentralized Identity](#part-3-a2a-agent-identity--decentralized-identity)
 - [Part 4: Observability — Visualise Agent Gateway Metrics](#part-4-observability--visualise-agent-gateway-metrics)
 - [Part 5: Identity and Credential Delegation](#part-5-identity-and-credential-delegation)
+- [Part 6: Credential Delegation for A2A Agents (Microsoft Entra ID)](#part-6-credential-delegation-for-a2a-agents-microsoft-entra-id)
 - [Use Cases](#use-cases)
   - [Cross-Org Secure Agent Communication](#cross-org-secure-agent-communication)
   - [Cross-Org Secure Agent Communication (Copilot Studio)](#cross-org-secure-agent-communication-copilot-studio)
+  - [Vertex AI Agent Behind the Agent Gateway](#vertex-ai-agent-behind-the-agent-gateway)
 
 ---
 
@@ -85,12 +90,12 @@ Establish governed MCP and A2A connections by routing clients through the Agent 
 
 The labs exercise the following Agent Gateway protocol versions:
 
-| Protocol | Wire-protocol version | Lab | Notes |
-| -------- | --------------------- | --- | ----- |
-| A2A | [`0.3`](https://a2a-protocol.org/v0.3.0/specification/) | [`a2a/`](a2a/) | Legacy A2A profile using `a2a-sdk==0.3.25` |
-| A2A | [`1.0`](https://a2a-protocol.org/v1.0.0/specification/) | [`a2a-v1/`](a2a-v1/) | Current A2A profile using `a2a-sdk==1.0.1`; requests must forward `A2A-Version: 1.0` |
-| MCP | [`2024-11-05`](https://modelcontextprotocol.io/specification/2024-11-05) | [`mcp/`](mcp/) | Initialization-based MCP flow |
-| MCP | [`2026-07-28`](https://modelcontextprotocol.io/specification/2026-07-28) | [`mcp-latest/`](mcp-latest/) | Stateless modern MCP flow with per-request metadata and `server/discover` |
+| Protocol | Wire-protocol version                                                    | Lab                          | Notes                                                                                |
+| -------- | ------------------------------------------------------------------------ | ---------------------------- | ------------------------------------------------------------------------------------ |
+| A2A      | [`0.3`](https://a2a-protocol.org/v0.3.0/specification/)                  | [`a2a/`](a2a/)               | Legacy A2A profile using `a2a-sdk==0.3.25`                                           |
+| A2A      | [`1.0`](https://a2a-protocol.org/v1.0.0/specification/)                  | [`a2a-v1/`](a2a-v1/)         | Current A2A profile using `a2a-sdk==1.0.1`; requests must forward `A2A-Version: 1.0` |
+| MCP      | [`2024-11-05`](https://modelcontextprotocol.io/specification/2024-11-05) | [`mcp/`](mcp/)               | Initialization-based MCP flow                                                        |
+| MCP      | [`2026-07-28`](https://modelcontextprotocol.io/specification/2026-07-28) | [`mcp-latest/`](mcp-latest/) | Stateless modern MCP flow with per-request metadata and `server/discover`            |
 
 > `1.0.1` is the A2A Python SDK release used by the v1 lab; the A2A wire
 > protocol advertised in the agent card and request header is `1.0`.
@@ -221,6 +226,7 @@ Everything else stays the same — the Codespace keeps the server running while 
 | `mcp/`                            | Local MCP server with calculator and weather tools                                    |
 | `mcp-latest/`                     | Stateless MCP `2026-07-28` lab with modern request metadata and gateway validation    |
 | `a2a-vertex-agent/`               | A2A agent deployed on Google Cloud Vertex AI Agent Engine                             |
+| [`a2a-azure-foundry-hosted-agent/`](a2a-azure-foundry-hosted-agent/README.md) | Microsoft Foundry hosted agent with an A2A bridge, Entra M2M auth, and Agent Gateway credential delegation |
 | `rest-api/`                       | REST API server with MCP proxy                                                        |
 | `a2a-agent-identity/`             | Multi-agent server (Personal + Finance) with decentralized identity via Agent Gateway |
 | `gateway-prometheus-integration/` | Scrape the Agent Gateway's native Prometheus endpoint and visualise it in Grafana     |
@@ -257,6 +263,9 @@ affinidi-labs-tgw-get-started/
 │   ├── run.sh               # Start the server on port 11100
 │   ├── test.sh              # Test local or gateway endpoints
 │   └── README.md            # Protocol comparison and wire examples
+├── gateway-docker-guide/
+│   ├── compose.yaml         # Run the Agent Gateway with Docker Compose (no build, no clone)
+│   └── README.md            # Full guide: local trial, server setup, backup, upgrade
 ├── a2a-vertex-agent/
 │   ├── agent.py             # Vertex AI A2A agent definition
 │   ├── a2a_client.py        # A2A client for the deployed agent
@@ -267,6 +276,12 @@ affinidi-labs-tgw-get-started/
 │   ├── deploy.sh            # Deploy to Vertex AI
 │   ├── test.sh              # Test the deployed agent
 │   └── README.md            # Full Vertex AI setup guide
+├── a2a-azure-foundry-hosted-agent/
+│   ├── azure.yaml            # Microsoft Foundry hosted-agent and A2A endpoint definition
+│   ├── src/agent-framework-agent-basic-responses/
+│   │   ├── a2a_bridge.py     # A2A SendMessage bridge and agent identity extension
+│   │   └── main.py           # Microsoft Agent Framework entry point with the bridge wired in
+│   └── README.md             # Foundry, Entra M2M, and Agent Gateway setup guide
 ├── rest-api/
 │   ├── api_server.py        # REST API server
 │   ├── mcp_client.py        # MCP proxy client
@@ -293,6 +308,12 @@ affinidi-labs-tgw-get-started/
 │   ├── docker-compose.yml
 │   ├── dev.sh               # two-server hot-reload (make dev)
 │   └── README.md            # Full setup guide
+├── a2a-credential-delegation/  # A2A agent behind Microsoft Entra ID, four ways in
+│   ├── agent.py             # A2A v1.0 echo agent; JWT validation + live event log
+│   ├── entra_auth.py        # Entra token validation, 2-legged vs 3-legged detection
+│   ├── portal/              # Four-flow portal: wire traces, consent prompt, agent logs
+│   ├── run.sh               # Starts agent + portal, fails closed on missing config
+│   └── README.md            # Full lab guide
 └── docs/
     └── images/              # Documentation images
 ```
@@ -498,7 +519,9 @@ Surfaces are the fundamental routing unit. Each surface defines:
 
 ## Prerequisites
 
-- Access to an Affinidi project with Agent Gateway enabled (whitelisted)
+- An Agent Gateway to connect to, either:
+  - an Affinidi project with Agent Gateway enabled, or
+  - Docker with Compose v2, to [run the gateway yourself](#option-b-run-agent-gateway-yourself-with-docker)
 - Python 3.10+
 - ngrok (for local MCP/A2A servers — **not needed** for Vertex AI agent)
 - Ports 11000 and 10000 available
@@ -508,10 +531,14 @@ Surfaces are the fundamental routing unit. Each surface defines:
 
 ## Setup Agent Gateway
 
-### Step 1: Create Agent Gateway Configuration
+Choose one way to get an Agent Gateway. The rest of this guide works the same with either.
+
+### Option A: Managed Agent Gateway (Affinidi Developer Portal)
+
+#### Step 1: Create Agent Gateway Configuration
 
 1. Log in to the [Affinidi Developer Portal](https://portal.affinidi.com)
-2. Select your project from the top left menu (only whitelisted projects can create a Agent Gateway)
+2. Select your project from the top left menu
 3. Click on `Agent Gateway` in the left menu
 4. Click `Create Configuration` and provide a name and description
 
@@ -522,7 +549,7 @@ Surfaces are the fundamental routing unit. Each surface defines:
 
 ![Alt text](docs/images/agent-gateway-done.jpg)
 
-### Step 2: Register and Login to Agent Gateway Control Plane
+#### Step 2: Register and Login to Agent Gateway Control Plane
 
 1. Open the Agent Gateway dashboard URL in your browser
 2. **First-time users:**
@@ -538,6 +565,21 @@ Surfaces are the fundamental routing unit. Each surface defines:
 4. After login you will see the dashboard
 
 ![Alt text](docs/images/gateway-dashboard.jpg)
+
+### Option B: Run Agent Gateway yourself with Docker
+
+Run the gateway on your own computer or server from the published Docker image. You need Docker and one file, [`gateway-docker-guide/compose.yaml`](gateway-docker-guide/compose.yaml). You do not need to build source code or clone the gateway repository.
+
+```bash
+cd gateway-docker-guide
+docker compose up -d
+```
+
+When the `agent-gateway` container is `healthy`, open **<http://localhost:8080/dashboard/>** and register. The first account becomes the administrator. Use `localhost`, not `127.0.0.1`: browsers do not allow passkeys on an IP address.
+
+To change settings such as the ports, copy the example file with `cp .env.example .env` and edit `.env` **before the first start**. It lists every setting with its default value. The guide covers this, running on a server with a public HTTPS address, installing a certificate, protecting the secret keys, backup and restore, upgrades, and use without internet access: [gateway-docker-guide/README.md](gateway-docker-guide/README.md).
+
+> The gateway version is set by the image in `compose.yaml`. The dashboard steps in the rest of this guide are the same for both options.
 
 ---
 
@@ -770,6 +812,143 @@ The Agent Gateway can issue a decentralized identity (DID) for the **agent or MC
 
 ---
 
+## Configuring MCP Caller Identity and Server (Managed) Identity
+
+### Concepts
+
+- **Server / managed identity** (`protected_identity` slot) identifies the MCP server behind the surface. The gateway reads it from the server's response.
+- **Caller identity** (`inbound_identity` slot) identifies the MCP client. The gateway reads it from the request.
+- Both use payload extraction. The gateway reads a JSON object from `_meta` and issues a DID from the fields marked `x-identity: true`.
+
+### Where the identity goes
+
+| Direction | `_meta` key | Slot |
+| --- | --- | --- |
+| Response (server to gateway) | `serverIdentity` (default) | `protected_identity` |
+| Request (client to gateway) | `agentIdentity` (set `meta_field` to the same name) | `inbound_identity` |
+
+- `_meta` may be at the top level of the message or inside `params` (request) or `result` (response).
+- The server must return the identity on every successful response, including `initialize`. Error replies are treated as anonymous.
+- If the slot's `meta_field` differs from `serverIdentity`, the gateway tries that name first and then falls back to `serverIdentity`.
+
+### Server Identity (Managed Identity) Configuration
+
+#### Server Identity Example
+
+The MCP server returns its identity in the response:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": { "content": [] },
+  "_meta": {
+    "serverIdentity": { "name": "Simple MCP Server" }
+  }
+}
+```
+
+#### Server Identity Schema
+
+The server payload is validated unwrapped, so the schema root has the fields directly:
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "name": { "type": "string", "x-identity": true }
+  },
+  "required": ["name"]
+}
+```
+
+**Visual Configuration Reference:**
+
+![Server Identity Schema Configuration](mcp/docs/gw-server-identity-schema.png.png)
+
+> **Note:** The server schema describes `{ "name": "..." }` directly. It does not describe the raw `_meta` JSON wrapper.
+
+### Caller Identity Configuration
+
+#### Caller Identity Example
+
+The MCP client sends its identity in the request:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/call",
+  "_meta": {
+    "agentIdentity": {
+      "name": "MCP Test Client",
+      "version": "1.0.0"
+    }
+  },
+  "params": {
+    "name": "weather_forecast",
+    "arguments": { "city": "New York" }
+  }
+}
+```
+
+#### Caller Identity Schema
+
+The caller payload is wrapped under the `meta_field` name before validation, so the schema root contains `agentIdentity`:
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "agentIdentity": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "x-identity": true },
+        "version": { "type": "string", "x-identity": true }
+      },
+      "required": ["name", "version"]
+    }
+  },
+  "required": ["agentIdentity"]
+}
+```
+
+**Visual Configuration Reference:**
+
+![Caller Identity Schema Configuration](mcp/docs/gw-caller-identity-schema.png)
+
+> **Note:** The caller schema describes `{ "agentIdentity": { "name": "...", "version": "..." } }`. It does not describe the raw `_meta` JSON wrapper.
+
+### Key Differences Between Schemas
+
+| Aspect | Server Identity | Caller Identity |
+| --- | --- | --- |
+| `_meta` field name | `serverIdentity` | `agentIdentity` |
+| Schema wrapping | Unwrapped (direct fields) | Wrapped (under `agentIdentity`) |
+| Example fields | `name` | `name`, `version` |
+| Returned in | Response | Request |
+
+### Choosing what to enable
+
+- **Server identity only:** configure `protected_identity` only. Callers are not identified.
+- **Caller identity only:** configure `inbound_identity` and leave `protected_identity` unset. The server is treated as anonymous.
+- **Both:** configure both with the separate schemas above.
+
+### Troubleshooting table
+
+| Error | Cause | Fix |
+| --- | --- | --- |
+| `422 identity_extension_missing`, slot `protected_identity` | The server's response has no `_meta.serverIdentity` (or the configured `meta_field`), or its fields don't match the schema | Return the identity in every success response, including `initialize`. Check the key name and the schema |
+| `422 identity_validation_failed`, slot `inbound_identity`, "Identity field 'name' ... not found" | The caller schema is flat. It must be wrapped under `agentIdentity` | Use the wrapped schema (with `agentIdentity` wrapping) from the Caller Identity section |
+| Response VP shows the caller's fields, not the server's | `protected_identity` is not configured | Add the slot with its own unwrapped schema |
+
+### Notes for the author
+
+- Stored caller fields use dotted names (for example `agentIdentity.name`). Server fields are plain (`name`).
+- Verify against a running gateway before publishing: send a request and check the response VP's `workloadBinding` for the expected fields.
+
+---
+
 ## Sample MCP Request & Response Messages
 
 This section shows the complete message flow through the Agent Gateway and how responses are enriched with the **agent's** identity credentials.
@@ -911,6 +1090,42 @@ This lab walks you through building a browser-based chat surface that routes MCP
 
 ---
 
+## Part 6: Credential Delegation for A2A Agents (Microsoft Entra ID)
+
+Where Part 5 delegates credentials to an upstream **MCP server**, this lab does the same for an **A2A agent** — and makes the difference between the OAuth flows visible by letting you walk all four of them against one agent.
+
+The agent accepts nothing but a valid Microsoft Entra ID JWT. What changes between flows is **who obtains that token and who stores it**:
+
+| Flow | Route                       | Caller holds      | Who runs the OAuth flow          | Agent logs caller as |
+| ---- | --------------------------- | ----------------- | -------------------------------- | -------------------- |
+| 1    | Guest, no gateway           | nothing           | nobody                           | **401 rejected**     |
+| 2    | Entra sign-in, no gateway   | user access token | the portal (confidential client) | `user`               |
+| 3    | Gateway, user consent       | gateway API key   | **the gateway** (3-legged)       | `user`               |
+| 4    | Gateway, machine to machine | gateway API key   | **the gateway** (2-legged)       | `application`        |
+
+The lab is split into two phases, so you prove the agent and your Entra app registration work **before** any gateway configuration enters the picture:
+
+| Phase       | What you run                          | Goal                                               |
+| ----------- | ------------------------------------- | -------------------------------------------------- |
+| **Phase 1** | Agent + portal only (flows 1 and 2)   | See the 401, then a working user token             |
+| **Phase 2** | Add two gateway surfaces (flows 3, 4) | Let the gateway own the OAuth handshake and tokens |
+
+**What you will learn:**
+
+- How Agent Gateway's credential delegation performs the OAuth 2.0 handshake on a caller's behalf and maintains the resulting tokens per caller
+- The practical difference between **2-legged** (`/.default`, app roles, `idtyp: app`) and **3-legged** (`agent.access` in `scp`, `upn`) tokens — and why requesting the wrong scope yields a valid token your agent must still reject
+- How to configure two credential providers, an API-key caller context, and a Rego source-auth policy on an A2A surface
+- How the `consent_required` handshake works: the gateway returns an authorization URL, receives the code on its own callback, and injects the token from then on
+- How to read the agent's own log to compare the claims each flow produces, side by side
+
+> The portal shows the full A2A JSON-RPC request and response for every call, decodes the bearer token it sends, and includes a live drawer of everything the agent receives — including calls made by `curl` or another app.
+
+➡️ **[View the complete lab guide](a2a-credential-delegation/README.md)**
+
+> **Choosing a credential provider type?** The [Credential Providers Guide](feature-guide/credential-providers/README.md) covers all four OAuth types (Client Credentials, Authorization Code, JWT Bearer for Google service accounts, and Client Credentials JWT with a certificate), which IdPs support each, and how to use them for target authentication or credential delegation.
+
+---
+
 ## Use Cases
 
 The `use-cases/` directory contains end-to-end labs that demonstrate how to apply the Agent Gateway to realistic, production-oriented scenarios. Each use case builds on the gateway concepts introduced in the earlier parts and focuses on a specific cross-organization or cross-system communication pattern.
@@ -973,3 +1188,21 @@ Org A (Thatcher Corp)                              Org B (Dexter Labs)
 **Key concepts covered:** A2A Proxy, Direct Line, Fabric Connection, Trust Registry, Policy enforcement, API key auth
 
 ➡️ **[View the lab guide](use-cases/copilot-studio-agent-communication/README.md)**
+
+---
+
+### Vertex AI Agent Behind the Agent Gateway
+
+**Directory:** [`use-cases/vertex-agent-gateway-auth/`](use-cases/vertex-agent-gateway-auth/)
+
+Deploy an A2A agent to **Vertex AI Agent Engine** and expose it through the gateway. Callers hold only a gateway API key; the gateway authenticates to Google as a service account with the **JWT Bearer** credential provider.
+
+**What you will learn:**
+
+- The minimum Google Cloud setup (three APIs, a staging bucket, one service account role) to run an A2A agent on Agent Engine
+- How to configure an Access Point and Managed Agent for Agent Engine's A2A 0.3 HTTP+JSON endpoint
+- How to keep Google credentials out of callers with Target Authentication
+
+**Key concepts covered:** Credential providers, JWT Bearer, Target Authentication, API key auth, A2A Surfaces
+
+➡️ **[View the lab guide](use-cases/vertex-agent-gateway-auth/README.md)**

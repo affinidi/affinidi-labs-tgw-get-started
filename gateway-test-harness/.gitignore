@@ -1,5 +1,0 @@
-*.log
-.DS_Store
-# All endpoint configs are local — only endpoints.template.json is committed
-data/endpoints*.json
-!data/endpoints.template.json

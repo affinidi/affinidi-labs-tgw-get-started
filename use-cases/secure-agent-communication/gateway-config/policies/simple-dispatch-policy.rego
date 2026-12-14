@@ -3,7 +3,7 @@ package surface.policy
 import rego.v1
 
 # Actions permitted through this surface
-allowed_actions := {"send:message"}
+allowed_actions := {"send:message","SendMessage"}
 
 default allow := false
 
@@ -21,13 +21,13 @@ deny_reason := sprintf("A2A action '%s' is not allowed", [a2a_action]) if {
    not action_permitted
 }
 
+# Deny if any managed_agent or target trust check exists and is not ok
 trust_registry_authorized if {
-   every r in input.trust_check_results.target { r.ok }
+   every r in trust_results("target") { r.ok }
+   every r in trust_results("managed_agent") { r.ok }
 }
 
-trust_registry_authorized if {
-   count(input.trust_check_results.target) == 0
-}
+trust_results(kind) := object.get(input, ["trust_check_results", kind], [])
 
 action_permitted if {
    a2a_action in allowed_actions
