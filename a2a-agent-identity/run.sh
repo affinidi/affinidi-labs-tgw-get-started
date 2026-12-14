@@ -48,7 +48,7 @@ else
 fi
 
 HOST_ARCH="$(uname -m)"
-if [ "$HOST_ARCH" = "arm64" ] && ! file "$UV" | grep -q 'arm64'; then
+if [ "$HOST_ARCH" = "arm64" ] && ! grep -q 'arm64' <<<"$(file "$UV")"; then
   echo "ERROR: '$UV' is not an arm64 binary but this is an Apple Silicon Mac."
   echo "An x86_64 venv forces a from-source build of cryptography that will fail."
   echo "Install a native arm64 uv, then re-run:"
@@ -63,7 +63,7 @@ if [ ! -d ".venv" ]; then
 fi
 
 # Guard against a stale x86_64 venv on an arm64 host.
-if [ "$HOST_ARCH" = "arm64" ] && ! file .venv/bin/python3 | grep -q 'arm64'; then
+if [ "$HOST_ARCH" = "arm64" ] && ! grep -q 'arm64' <<<"$(file .venv/bin/python3)"; then
   echo "ERROR: existing .venv is not arm64. Remove it and re-run: rm -rf .venv"
   exit 1
 fi
