@@ -4,4 +4,4 @@ google-cloud-aiplatform[agent_engines,adk]>=2.7.0
 python-dotenv>=1.2.4
 requests>=2.34.2
 starlette>=0.27.0
-httpx>=0.28.1
+httpx>=0.29.0
