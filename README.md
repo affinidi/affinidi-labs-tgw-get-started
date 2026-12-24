@@ -266,12 +266,13 @@ affinidi-labs-tgw-get-started/
 ├── gateway-docker-guide/
 │   ├── compose.yaml         # Run the Agent Gateway with Docker Compose (no build, no clone)
 │   └── README.md            # Full guide: local trial, server setup, backup, upgrade
-├── trust-registry-portal/
-│   ├── server.mjs           # Node backend (no dependencies): TRQP queries and record API
-│   ├── transports.mjs       # Transport discovery from the registry DID document
-│   ├── bridge/              # Rust bridge: admin DID, signing, DIDComm and TSP
-│   ├── public/              # Browser UI with wire inspector
-│   └── README.md            # Setup and lab guide
+├── TRQP/
+│   └── trust-network-manager/
+│       ├── server.mjs       # Node backend (no dependencies): TRQP queries and record API
+│       ├── transports.mjs   # Transport discovery from the registry DID document
+│       ├── bridge/          # Rust bridge: admin DID, signing, DIDComm and TSP
+│       ├── public/          # Browser UI with wire inspector
+│       └── README.md        # Setup and lab guide
 ├── a2a-vertex-agent/
 │   ├── agent.py             # Vertex AI A2A agent definition
 │   ├── a2a_client.py        # A2A client for the deployed agent
@@ -1215,9 +1216,9 @@ Deploy an A2A agent to **Vertex AI Agent Engine** and expose it through the gate
 
 ---
 
-### Trust Registry Portal: Publish and Query Trust Records
+### Trust Network Manager: Publish and Query Trust Records
 
-**Directory:** [`trust-registry-portal/`](trust-registry-portal/)
+**Directory:** [`TRQP/trust-network-manager/`](TRQP/trust-network-manager/)
 
 A small web app that runs TRQP queries against a hosted Trust Registry and lets an admin publish, edit, delete and list trust records through the registry's Trust Task API. A wire inspector shows each request, response and handshake trace, so you can compare the transports side by side.
 
@@ -1230,4 +1231,4 @@ A small web app that runs TRQP queries against a hosted Trust Registry and lets 
 
 **Key concepts covered:** Trust Registry, TRQP, Trust Tasks, DIDComm, TSP, Mediator, did:web discovery
 
-➡️ **[View the lab guide](trust-registry-portal/README.md)**
+➡️ **[View the lab guide](TRQP/trust-network-manager/README.md)**

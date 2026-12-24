@@ -1,8 +1,8 @@
-// tr-portal: a demo web app that publishes and queries records on a Trust
+// trust-network-manager: a demo web app that publishes and queries records on a Trust
 // Registry through its Trust Task API. No npm dependencies.
 //
 //   browser -> this server -> HTTPS  POST <TR>/trust-tasks     (public reads)
-//                          -> DIDComm via the portal_bridge     (signed writes + reads)
+//                          -> DIDComm via the tnm-bridge     (signed writes + reads)
 //                          -> REST   POST <TR>/authorization    (plain TRQP, for comparison)
 import http from 'node:http';
 import { readFileSync, existsSync } from 'node:fs';
@@ -30,7 +30,7 @@ const TR_DID = process.env.TRUST_REGISTRY_DID || '';
 const MEDIATOR_DID = process.env.MEDIATOR_DID || '';
 const BRIDGE_BIN = resolve(
   here,
-  process.env.BRIDGE_BIN || 'bridge/target/release/portal-bridge',
+  process.env.BRIDGE_BIN || 'bridge/target/release/tnm-bridge',
 );
 const PREFERRED = (process.env.TRANSPORT_PREFERENCE || 'didcomm').toLowerCase();
 const TT = 'https://trusttasks.org/spec/registry';
@@ -259,5 +259,5 @@ const server = http.createServer(async (req, res) => {
 
 if (!TR_URL) { console.error('Set TRUST_REGISTRY_URL in .env'); process.exit(1); }
 startBridge();
-server.listen(PORT, '127.0.0.1', () => console.log(`tr-portal on http://localhost:${PORT}  ->  ${TR_URL}`));
+server.listen(PORT, '127.0.0.1', () => console.log(`trust-network-manager on http://localhost:${PORT}  ->  ${TR_URL}`));
 process.on('SIGINT', () => { bridge.proc?.kill(); process.exit(0); });

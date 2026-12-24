@@ -1,10 +1,10 @@
-// Integration test against a running portal (npm start) whose registry and
+// Integration test against a running manager (npm start) whose registry and
 // mediator have TSP enabled. Opt in with:  TSP_INTEGRATION=1 node --test test/
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const BASE = process.env.PORTAL_URL || 'http://127.0.0.1:3100';
-const skip = process.env.TSP_INTEGRATION ? false : 'set TSP_INTEGRATION=1 with a running portal';
+const BASE = process.env.MANAGER_URL || 'http://127.0.0.1:3100';
+const skip = process.env.TSP_INTEGRATION ? false : 'set TSP_INTEGRATION=1 with a running manager';
 const post = async (path, body) => (await fetch(BASE + path, {
   method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
 })).json();

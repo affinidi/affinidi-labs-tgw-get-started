@@ -63,7 +63,7 @@ async function loadConfig() {
   pill($('#c-bridge'), 'DIDComm: ' + b.state, b.state === 'ready' ? 'ok' : b.state === 'starting' ? 'warn' : 'bad');
   const admin = b.info?.adminDid;
   $('#c-admin').textContent = b.state === 'needs-admin'
-    ? `${b.info.did}  (new, add to ADMIN_DIDS and restart the registry and portal)`
+    ? `${b.info.did}  (new, add to ADMIN_DIDS and restart the registry and manager)`
     : admin ?? (b.error || '…');
   buildAuthorities();
   if (b.state === 'starting') setTimeout(loadConfig, 2000);

@@ -1,8 +1,8 @@
-# Trust Registry Portal
+# Trust Network Manager
 
 Sample web app for a hosted TRQP trust registry. It shows the registry URL and DIDs, runs TRQP queries over several transports with a wire inspector, and lets an admin publish, edit, delete and list records.
 
-> **Note:** This is a learning and evaluation sample, not a production implementation. For how a Trust Registry fits with Agent Gateway, see the [Trust Registry guide](../feature-guide/trust-registry-guide.md).
+> **Note:** This is a learning and evaluation sample, not a production implementation. For how a Trust Registry fits with Agent Gateway, see the [Trust Registry guide](../../feature-guide/trust-registry-guide.md).
 
 ## Setup
 
@@ -10,7 +10,7 @@ Four steps, in this order. The registry and mediator are not part of this repo.
 
 ### 1. Mediator
 
-Host a DIDComm mediator from the [Affinidi developer portal](https://portal.affinidi.com/messaging) (or any DIDComm mediator that supports TSP relay, if you want TSP). Note its DID; it becomes `MEDIATOR_DID` in both the registry and this portal. The registry needs a mediator that answers the `messaging/account/*` Trust Tasks (affinidi-messaging-mediator 0.31.0 or later).
+Host a DIDComm mediator from the [Affinidi developer portal](https://portal.affinidi.com/messaging) (or any DIDComm mediator that supports TSP relay, if you want TSP). Note its DID; it becomes `MEDIATOR_DID` in both the registry and this manager. The registry needs a mediator that answers the `messaging/account/*` Trust Tasks (affinidi-messaging-mediator 0.31.0 or later).
 
 ### 2. Trust Registry
 
@@ -45,7 +45,7 @@ ENABLE_TSP=true                                        # needs the tsp build and
 TR_STORAGE_BACKEND=csv                                 # csv, fjall, redis or dynamodb
 ADMIN_DIDS=                                            # filled in step 3
 ADMIN_AUTHORITIES=                                     # filled in step 3
-CORS_ALLOWED_ORIGINS=<portal origin, if you call the registry from a browser>
+CORS_ALLOWED_ORIGINS=<manager origin, if you call the registry from a browser>
 ```
 
 Run it with `docker compose up -d` (port 3232, bound to loopback by default; put TLS and a public hostname in front of it). Check `GET /health` and `GET /.well-known/did.json`: the DID document should list `TRQPRest`, `DIDCommMessaging` and, with TSP, `TSPTransport`.
@@ -56,7 +56,7 @@ Run it with `docker compose up -d` (port 3232, bound to loopback by default; put
 2. `cp .env.example .env` and set `TRUST_REGISTRY_URL`, `TRUST_REGISTRY_DID` and `MEDIATOR_DID` (the same values the registry uses).
 3. Run `npm start` once. With no identity yet, the bridge generates a new `did:peer` admin DID (Ed25519 signing key and X25519 key agreement key, with the mediator as its DIDComm service), saves it with its private keys in `conf/user_config.json` (written with owner-only permissions), prints the DID and stops. Copy the printed DID for the next step. To read it again later: `grep -o '"did:peer[^"]*"' conf/user_config.json | head -1`.
    - `conf/user_config.json` holds private keys. It is git-ignored: never commit or share it. Back it up securely; if you lose it, the admin DID is lost.
-   - To create a different admin DID, stop the portal, delete `conf/user_config.json`, and run `npm start` again. Then update `ADMIN_DIDS` and `ADMIN_AUTHORITIES` in the registry.
+   - To create a different admin DID, stop the manager, delete `conf/user_config.json`, and run `npm start` again. Then update `ADMIN_DIDS` and `ADMIN_AUTHORITIES` in the registry.
    - `.env` is git-ignored too; only `.env.example` (no secrets) is committed.
 4. Authorities are the DIDs the admin may write records under (for example `did:web:community-a.example`). They are identifiers only, with no keys. Add the admin DID and the authorities to the registry's `.env`, with the JSON map on one line:
 
@@ -69,7 +69,7 @@ ADMIN_AUTHORITIES={"<admin DID>":["did:web:community-a.example","did:web:communi
 
 The admin may always write under its own DID. The Publish record dialog offers the three example authorities above; edit `EXAMPLE_AUTHORITIES` in `public/app.js` to change them.
 
-### 4. Run the portal
+### 4. Run the manager
 
 `npm start`, then open http://localhost:3100. `npm start` stops any process already listening on the port (default 3100) first; `npm run start:plain` does not. The header shows the registry and bridge status, and the Transport card greys out any transport the registry does not advertise.
 
@@ -77,7 +77,7 @@ The admin may always write under its own DID. The Publish record dialog offers t
 
 | Component | What it is |
 |---|---|
-| Portal | Browser UI in `public/` |
+| UI | Browser UI in `public/` |
 | Backend | `server.mjs`, a plain Node server (no framework) |
 | Bridge | Rust child process in `bridge/`. Holds the admin DID and keys, signs, encrypts and talks DIDComm |
 | Mediator | DIDComm relay between the bridge and the registry |
@@ -95,14 +95,14 @@ Pick a transport and a message format in the Transport card.
 | DIDComm | Plain TRQP (`trqp/1.0`) | yes | no |
 | TSP | Trust Task `0.2` | yes | yes, admin DID only |
 
-Plain TRQP is unsigned and read-only. Records can only be managed over DIDComm or TSP with Trust Task. Plain TRQP does not exist for TSP, so that option is disabled when TSP is selected. The portal disables the record buttons otherwise and shows a note naming the current selection.
+Plain TRQP is unsigned and read-only. Records can only be managed over DIDComm or TSP with Trust Task. Plain TRQP does not exist for TSP, so that option is disabled when TSP is selected. The manager disables the record buttons otherwise and shows a note naming the current selection.
 
 ## Flows
 
 HTTPS (anonymous, no bridge):
 
 ```
-Portal -> Backend -> Registry   POST /trust-tasks | /authorization | /recognition
+UI -> Backend -> Registry   POST /trust-tasks | /authorization | /recognition
 ```
 
 DIDComm:
@@ -110,10 +110,10 @@ DIDComm:
 ```
 startup: Backend spawns Bridge; Bridge loads the admin DID, logs in to the Mediator
          (signs its auth challenge), sets the mediator ACL, prints "ready".
-request: Portal -> Backend -(stdin JSON line)-> Bridge -> Mediator -> Registry
+request: UI -> Backend -(stdin JSON line)-> Bridge -> Mediator -> Registry
          Trust Task: Bridge signs the document, wraps it in a DIDComm message, encrypts it.
          Plain trqp/1.0: Bridge sends an encrypted, unsigned query-authorization/recognition.
-reply:   Registry -> Mediator -> Bridge (matched by thread id) -(stdout "@@" line)-> Backend -> Portal
+reply:   Registry -> Mediator -> Bridge (matched by thread id) -(stdout "@@" line)-> Backend -> UI
 ```
 
 The registry verifies the Trust Task signature and checks the sender against `ADMIN_DIDS`, and the `authorityId` against the admin's own DID or `ADMIN_AUTHORITIES`.
@@ -121,10 +121,10 @@ The registry verifies the Trust Task signature and checks the sender against `AD
 TSP (Trust Spanning Protocol):
 
 ```
-request: Portal -> Backend -> Bridge -> Mediator (TSP relay) -> Registry
+request: UI -> Backend -> Bridge -> Mediator (TSP relay) -> Registry
          Bridge signs the Trust Task, wraps it as {type: trust-tasks-tsp ENVELOPE_TYPE, document}
          and seals it in a TSP Direct message (affinidi-tsp via the SDK).
-reply:   Registry -> Mediator -> Bridge (sender verified, matched by document id) -> Backend -> Portal
+reply:   Registry -> Mediator -> Bridge (sender verified, matched by document id) -> Backend -> UI
 ```
 
 TSP frames share the bridge's single mediator websocket with DIDComm. Relationships are created on first contact. The registry limits them (`TR_TSP_MAX_RELATIONSHIPS`, `TR_TSP_MAX_NEW_RELATIONSHIPS_PER_MINUTE`) and drops refused ones silently, so the bridge treats silence as a refusal: it resets the relationship, backs off and resends the same signed document (same id, so the registry dedups) up to 3 times, then fails with an error naming the limits. A reply with `retryable: true` is retried the same way. The registry needs `ENABLE_TSP=true` and a `--features tsp` build.
@@ -147,7 +147,7 @@ Shows the request, the response and a **Handshake trace**: timestamped steps for
 
 ### Hosting the Trust Registry and the Mediator
 
-The portal only consumes these. A real deployment hosts both.
+The manager only consumes these. A real deployment hosts both.
 
 | Part | Role | Network needs |
 |---|---|---|
@@ -160,7 +160,7 @@ The portal only consumes these. A real deployment hosts both.
 Multi-node layout (one region, replicas behind a load balancer):
 
 ```
-                  clients (portal backends, bridges)
+                  clients (manager backends, bridges)
                      |HTTPS                 |wss (DIDComm / TSP)
                +-----v------+          +-----v------+
                | LB / TLS   |          | LB / TLS   |
@@ -185,14 +185,14 @@ What matters when scaling:
 - **Capability state** (which Trust Tasks are enabled) is shared on Redis and DynamoDB and re-read every `TR_CAPABILITY_REFRESH_SECS`, so a change on one replica reaches the others after at most that interval. With the other backends, one process only.
 - **Not shared between replicas:** the record of accepted document ids (kept in memory for about seven minutes), so a retried write that lands on another replica is not deduplicated there; and the TSP relationship store (`TR_MESSAGING_STORE_PATH`, a local directory), so TSP replicas need sticky routing or per-replica identities. Validate this against your registry version before sizing a TSP deployment.
 - **Every replica shares one registry DID and its keys**, so all replicas draw from the same secret store.
-- **The mediator** is a separate service with its own scaling and storage. Check its documentation for its storage and replica requirements (not covered by this portal). The registry needs a mediator that answers the `messaging/account/*` Trust Tasks: affinidi-messaging-mediator 0.31.0 or later.
+- **The mediator** is a separate service with its own scaling and storage. Check its documentation for its storage and replica requirements (not covered by this manager). The registry needs a mediator that answers the `messaging/account/*` Trust Tasks: affinidi-messaging-mediator 0.31.0 or later.
 - **Access control:** `ACL_MODE=ExplicitDeny` (public, any DID may send) or `ExplicitAllow` (private). Writers must be in `ADMIN_DIDS`; the authorities they may write under are in `ADMIN_AUTHORITIES`.
 - **Health:** `GET /health` reports `registry`, `writes` (the mediator listener) and `tspRelationships`. Point the load balancer and alerts at it.
 - **Failure points to review:** mediator down (DIDComm and TSP writes stop, HTTPS reads continue); storage down (everything stops); TSP relationship store full (new peers are refused and get no reply).
 
 ### Bootstrapping code in an app
 
-This portal is a reference starting point. An app that talks to the registry needs these pieces, which map to files here:
+This manager is a reference starting point. An app that talks to the registry needs these pieces, which map to files here:
 
 | Step | What the app does | Where it is here |
 |---|---|---|
@@ -221,4 +221,4 @@ The crypto, DID auth, DIDComm and TSP are done by the Affinidi SDK crates (`affi
 ## Tests
 
 - `npm test`: unit tests for transport selection and discovery fallback.
-- `TSP_INTEGRATION=1 node --test test/integration.tsp.test.mjs`: needs a running portal and a TSP-enabled registry and mediator; queries, then puts, lists and deletes a record over TSP.
+- `TSP_INTEGRATION=1 node --test test/integration.tsp.test.mjs`: needs a running manager and a TSP-enabled registry and mediator; queries, then puts, lists and deletes a record over TSP.

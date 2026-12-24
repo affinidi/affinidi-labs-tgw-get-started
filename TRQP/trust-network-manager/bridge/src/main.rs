@@ -1,4 +1,4 @@
-//! A stdio bridge that lets the tr-portal web app send signed Trust Tasks to
+//! A stdio bridge that lets the trust-network-manager web app send signed Trust Tasks to
 //! the registry over DIDComm, as its own admin identity.
 //!
 //! Protocol, one JSON object per line. Protocol lines on stdout start with `@@`.
@@ -195,7 +195,7 @@ async fn main() -> Result<()> {
                 "event": "identity-generated",
                 "did": did,
                 "path": path.display().to_string(),
-                "message": "Add this DID to the registry's ADMIN_DIDS, restart the registry, then start the portal again."
+                "message": "Add this DID to the registry's ADMIN_DIDS, restart the registry, then start the manager again."
             }));
             std::process::exit(2);
         }

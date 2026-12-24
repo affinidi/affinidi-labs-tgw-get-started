@@ -1,4 +1,4 @@
-//! Per-request step log, returned to the portal so the wire inspector can show
+//! Per-request step log, returned to the manager so the wire inspector can show
 //! the handshakes around one operation.
 
 use serde_json::{Value, json};

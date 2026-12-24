@@ -1,4 +1,4 @@
-/* Neutral theme for the Trust Registry Portal sample: design tokens (dark default, light via
+/* Neutral theme for the Trust Network Manager sample: design tokens (dark default, light via
    data-theme="light") and the few shared component classes the UI uses. Swap freely for your own. */
 :root {
   color-scheme: dark;
