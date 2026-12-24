@@ -1,0 +1,20 @@
+[package]
+name = "portal-bridge"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Stdio bridge that sends signed Trust Tasks to a Trust Registry over DIDComm for tr-portal"
+
+# Versions match the Trust Registry workspace this portal talks to.
+[dependencies]
+affinidi-tdk = { version = "0.55.0", features = ["tsp"] }
+trust-tasks-rs = { version = "0.46.0", default-features = false }
+trust-tasks-proof = { version = "0.48.1", features = ["ml-dsa"] }
+trust-tasks-didcomm = "0.48.0"
+trust-tasks-tsp = "0.48.0"
+anyhow = "1.0.104"
+dotenvy = "0.15.7"
+tokio = { version = "1.54.1", features = ["full"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+uuid = { version = "1.29.2", features = ["v4"] }

@@ -1,0 +1,67 @@
+/* Neutral theme for the Trust Registry Portal sample: design tokens (dark default, light via
+   data-theme="light") and the few shared component classes the UI uses. Swap freely for your own. */
+:root {
+  color-scheme: dark;
+  /* Spacing and shape */
+  --space-hairline: 1px;
+  --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.75rem; --space-4: 1rem; --space-5: 1.5rem; --space-6: 2rem;
+  --radius-sm: 4px; --radius-md: 6px; --radius-md-lg: 10px; --radius-lg: 12px; --radius-full: 999px;
+  --focus-ring-width: 2px; --focus-ring-offset: 2px;
+  /* Type */
+  --font-family-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --font-size-title-md: 1.5rem; --font-size-title-xs: 1.1rem; --font-size-eyebrow: 0.8rem;
+  --font-size-body-sm: 0.9rem; --font-size-body-xs: 0.8rem; --font-size-caption: 0.75rem;
+  --font-size-code: 0.8rem; --font-size-mono-label: 0.7rem; --letter-spacing-mono-label: 0.06em;
+  --font-weight-regular: 400; --font-weight-medium: 500; --font-weight-x-bold: 800;
+  --motion-select-move: 160ms ease-out;
+  /* Colour (dark) */
+  --color-white: #ffffff;
+  --surface-canvas: #0b0d12; --surface-panel: #12151c; --surface-panel-2: #181c25; --surface-cell: #12151c;
+  --surface-raised: #1a1e28; --surface-sunken: #07090d; --surface-scrim: rgba(0, 0, 0, 0.6);
+  --text-primary: #e8eaf0; --text-secondary: #b7bcc8; --text-tertiary: #7d8494; --text-faint: #8b91a0;
+  --text-on-primary: #ffffff;
+  --border-hairline: #252a36; --border-hairline-strong: #363c4b; --border-control: #3d4454;
+  --grid-line: #252a36; --state-hover-wash: rgba(255, 255, 255, 0.04);
+  --highlight-primary: #4c7dff;
+  --status-ok: #2ecc71; --status-warning: #f5b324; --status-bad: #ff5a5f; --status-danger-text: #ff7b7f;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --surface-canvas: #f6f7f9; --surface-panel: #ffffff; --surface-panel-2: #eef0f4; --surface-cell: #ffffff;
+  --surface-raised: #ffffff; --surface-sunken: #f1f3f6; --surface-scrim: rgba(15, 20, 30, 0.35);
+  --text-primary: #161a22; --text-secondary: #3b4250; --text-tertiary: #7a8190; --text-faint: #5f6675;
+  --border-hairline: #e1e4ea; --border-hairline-strong: #cdd2db; --border-control: #c3c9d3;
+  --grid-line: #e1e4ea; --state-hover-wash: rgba(0, 0, 0, 0.04);
+  --highlight-primary: #2457e6;
+  --status-ok: #1f9d55; --status-warning: #c98a00; --status-bad: #d64045; --status-danger-text: #b3261e;
+}
+
+.eyebrow { font-weight: var(--font-weight-regular); font-size: var(--font-size-eyebrow); letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--text-secondary); margin: 0 0 var(--space-4); }
+.panel { background: var(--surface-panel); border: var(--space-hairline) solid var(--border-hairline); border-radius: var(--radius-md-lg); }
+
+.status-dot { --dot: var(--text-faint); display: inline-block; flex: none; width: 0.5em; height: 0.5em;
+  border-radius: var(--radius-full); background: var(--dot); vertical-align: 0.1em; }
+.status-ok { --dot: var(--status-ok); }
+.status-warn { --dot: var(--status-warning); }
+.status-bad { --dot: var(--status-bad); }
+
+.btn { display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-6);
+  border: var(--space-hairline) solid var(--border-hairline-strong); border-radius: var(--radius-full);
+  background: var(--surface-panel-2); color: var(--text-primary);
+  font: inherit; font-weight: var(--font-weight-medium); text-decoration: none; cursor: pointer;
+  transition: background-color 120ms, border-color 120ms, color 120ms; }
+.btn:hover { border-color: var(--highlight-primary); }
+.btn:focus-visible { outline: var(--focus-ring-width) solid var(--highlight-primary); outline-offset: var(--focus-ring-offset); }
+.btn-primary { background: var(--highlight-primary); border-color: transparent; color: var(--text-on-primary); }
+.btn-ghost { background: transparent; color: var(--text-primary); }
+.btn-ghost:hover { background: var(--state-hover-wash); }
+.btn:disabled { color: var(--text-tertiary); cursor: not-allowed; }
+.btn-primary:disabled { background: var(--surface-panel-2); border-color: var(--border-hairline); }
+.btn-sm { padding: var(--space-2) var(--space-5); font-size: var(--font-size-body-sm); }
+.btn-destructive { background: transparent; color: var(--status-danger-text);
+  border-color: color-mix(in srgb, var(--status-danger-text) 55%, transparent); }
+.btn-destructive:hover { background: color-mix(in srgb, var(--status-danger-text) 12%, transparent); border-color: var(--status-danger-text); }
+.btn-destructive:disabled { background: transparent; border-color: var(--border-hairline); }
+@media (prefers-reduced-motion: reduce) { .btn { transition: none; } }

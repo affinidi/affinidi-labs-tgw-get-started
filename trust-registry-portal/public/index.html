@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trust Registry Portal</title>
+  <script>
+    (function () {
+      var c = localStorage.getItem('theme-choice') || 'dark';
+      var dark = c === 'dark' || (c === 'system' && !matchMedia('(prefers-color-scheme: light)').matches);
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    })();
+  </script>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+  <header class="top">
+    <div class="brand">
+      <h1>Trust Registry Portal <small>Portal &rarr; Trust Task API &rarr; hosted TRQP registry</small></h1>
+    </div>
+    <div class="mode">
+      <button type="button" class="btn" id="btn-docs">Docs</button>
+      <button type="button" class="btn" id="btn-arch">Architecture</button>
+      <div class="rail" id="mode-rail" role="slider" tabindex="0" aria-label="Colour mode" aria-valuemin="0"
+        aria-valuemax="2" aria-valuenow="2" aria-valuetext="Dark">
+        <span class="stop s0" aria-hidden="true">&#9728;</span><span class="stop s1"
+          aria-hidden="true">&#9680;</span><span class="stop s2" aria-hidden="true">&#9790;</span>
+        <span class="knob" id="mode-knob" aria-hidden="true"></span>
+      </div>
+    </div>
+  </header>
+  <div class="conn-wrap">
+    <div class="conn" id="conn">
+      <div><span>Registry URL</span><code id="c-url">…</code></div>
+      <div><span>Registry DID</span><code id="c-did">…</code></div>
+      <div><span>Mediator</span><code id="c-med">…</code></div>
+      <div><span>Admin DID (signs writes)</span><code id="c-admin">…</code></div>
+      <div><span>Status</span>
+        <div class="pills"><span id="c-health" class="status">…</span><span id="c-bridge" class="status">…</span></div>
+      </div>
+    </div>
+  </div>
+
+  <section class="card panel">
+    <h2 class="eyebrow">1. Transport</h2>
+    <div class="grid">
+      <div>
+        <h3>Transport</h3>
+        <div class="seg" id="transport">
+          <label><input type="radio" name="tr" value="https" checked><b>HTTPS</b><br><small>anonymous, public reads</small></label>
+          <label><input type="radio" name="tr" value="didcomm"><b>DIDComm</b><br><small>signed, reads + writes</small></label>
+          <label><input type="radio" name="tr" value="tsp"><b>TSP</b><br><small>sealed, reads + writes</small></label>
+        </div>
+      </div>
+      <div>
+        <h3>Message format</h3>
+        <div class="seg two" id="format">
+          <label><input type="radio" name="fmt" value="trusttask" checked><b>Trust Task</b> <code>0.2</code><br><small>envelope with id, type, payload</small></label>
+          <label id="fmt-plain"><input type="radio" name="fmt" value="plain"><b>Plain TRQP</b><br><small>ToIP JSON, unsigned, read-only</small></label>
+        </div>
+      </div>
+    </div>
+    <p class="hint" id="t-hint"></p>
+    <p class="callout" id="t-limit" hidden></p>
+  </section>
+
+  <section class="card panel">
+    <h2 class="eyebrow">2. TRQP query</h2>
+    <form id="q-form">
+      <label>Query <select name="kind">
+          <option value="authorization">Authorization</option>
+          <option value="recognition">Recognition</option>
+        </select></label>
+      <label>Entity ID <input name="entityId" value="did:example:acme-issuer" required></label>
+      <label>Authority ID <input name="authorityId" id="q-authority" list="authority-list"
+          value="did:web:community-a.example" required><datalist id="authority-list"></datalist></label>
+      <label>Action <input name="action" value="issue" required></label>
+      <label>Resource <input name="resource" value="employee-credential" required></label>
+      <label>As of time (optional) <input name="time" placeholder="2026-06-01T00:00:00Z"></label>
+      <button type="submit" class="btn btn-primary">Run query</button>
+    </form>
+    <div id="answer" class="answer" hidden></div>
+  </section>
+
+  <section class="card panel">
+    <h2>Records <button id="btn-refresh" class="btn btn-ghost btn-sm">Refresh</button> <button id="btn-add"
+        class="btn btn-primary btn-sm">+ Publish record</button></h2>
+    <div class="table-wrap"><table id="records">
+      <thead>
+        <tr>
+          <th>Entity</th>
+          <th>Authority</th>
+          <th>Action</th>
+          <th>Resource</th>
+          <th>Type</th>
+          <th>Auth</th>
+          <th>Recog</th>
+          
+          <th></th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <p class="hint" id="rec-gate"></p>
+    <p class="hint" id="rec-empty">Listing uses <code>registry/record/query</code> over DIDComm (admin only).</p>
+  </section>
+
+  <section class="card panel">
+    <h2>Wire inspector <small id="wire-meta"></small></h2>
+    <div class="grid">
+      <div>
+        <h3>Request</h3>
+        <pre id="wire-req">—</pre>
+      </div>
+      <div>
+        <h3>Response</h3>
+        <pre id="wire-res">—</pre>
+      </div>
+    </div>
+    <h3>Handshake trace</h3>
+    <pre id="wire-trace">—</pre>
+  </section>
+  <dialog id="docs-dialog" class="wide">
+    <h2>Setup and documentation <button type="button" class="btn" id="docs-close">Close</button></h2>
+    <div id="docs-body" class="docs"></div>
+  </dialog>
+
+  <dialog id="arch-dialog" class="wide">
+    <h2>Deployment and key interfaces <button type="button" class="btn" id="arch-close">Close</button></h2>
+    <svg viewBox="0 -24 760 296" role="img" aria-label="Deployment diagram" class="arch">
+      <defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="currentColor"/></marker></defs>
+      <g class="box"><rect x="10" y="20" width="110" height="50" rx="8"/><text x="65" y="50">Browser</text></g>
+      <g class="zone"><rect x="150" y="10" width="330" height="252" rx="10"/><text x="165" y="254" class="cap">Portal host (laptop / server, optional ngrok)</text></g>
+      <g class="box"><rect x="170" y="50" width="130" height="50" rx="8"/><text x="235" y="72">Backend</text><text x="235" y="90" class="sub">server.mjs :3100</text></g>
+      <g class="box"><rect x="170" y="170" width="130" height="60" rx="8"/><text x="235" y="195">Bridge</text><text x="235" y="213" class="sub">Rust, Trust Tasks SDK, admin DID</text></g>
+      <g class="box"><rect x="330" y="50" width="130" height="50" rx="8"/><text x="395" y="72">transports.mjs</text><text x="395" y="90" class="sub">discovery, selection</text></g>
+      <g class="box"><rect x="520" y="20" width="230" height="50" rx="8"/><text x="635" y="42">Trust Registry</text><text x="635" y="60" class="sub">Trust Task API (registry/*), TRQP, DID doc</text></g>
+      <g class="box"><rect x="520" y="170" width="230" height="60" rx="8"/><text x="635" y="195">Mediator</text><text x="635" y="213" class="sub">DIDComm + TSP relay, outbound ws only</text></g>
+      <g class="line"><path d="M120 45H170" marker-end="url(#ah)"/><path d="M300 75H330" marker-end="url(#ah)"/><path d="M235 100V170" marker-end="url(#ah)"/><path d="M300 200H520" marker-end="url(#ah)"/><path d="M635 70V170" marker-end="url(#ah)"/><path d="M300 60C380 0 450 0 520 36" marker-end="url(#ah)"/></g>
+      <text x="125" y="40" class="lbl">HTTP</text><text x="240" y="140" class="lbl">stdin/stdout: Trust Task request,</text><text x="240" y="152" class="lbl">signed reply, trace</text>
+      <text x="410" y="186" class="lbl">Signed Trust Task (outbound ws) over</text><text x="410" y="214" class="lbl">DIDComm or TSP (ws)</text><text x="410" y="-8" class="lbl">HTTPS (direct, no mediator)</text><text x="625" y="115" class="lbl" style="text-anchor:end">Registry connects out (pickup ws),</text><text x="625" y="130" class="lbl" style="text-anchor:end">pulls and replies via mediator</text>
+    </svg>
+    <table class="iface">
+      <thead><tr><th>Interface</th><th>Between</th><th>Detail</th></tr></thead>
+      <tbody>
+        <tr><td>Portal API</td><td>Browser &rarr; Backend</td><td><code>GET /api/config</code>, <code>POST /api/trqp</code>, <code>/api/records/{list,put,delete}</code></td></tr>
+        <tr><td>HTTPS</td><td>Backend &rarr; Registry</td><td><code>POST /trust-tasks</code> (anonymous, two public queries), <code>/authorization</code>, <code>/recognition</code> (plain TRQP), <code>/health</code>, DID document <code>/.well-known/did.json</code></td></tr>
+        <tr><td>Bridge protocol</td><td>Backend &harr; Bridge</td><td>One JSON line on stdin per request (<code>id, type, payload, plain?, proto?</code>); <code>@@</code> JSON line on stdout with <code>request, reply, trace</code></td></tr>
+        <tr><td>DIDComm</td><td>Bridge &harr; Mediator &harr; Registry</td><td>Trust Task or <code>trqp/1.0</code>, authcrypted, forwarded by the mediator (the registry pulls from it over an outbound websocket); reply matched by thread id</td></tr>
+        <tr><td>TSP</td><td>Bridge &harr; Mediator &harr; Registry</td><td><code>{type, document}</code> envelope sealed in a TSP Direct message; relationship formed on first contact</td></tr>
+        <tr><td>Discovery</td><td>Backend &rarr; Registry DID</td><td><code>did.json</code> services <code>TRQPRest</code>, <code>DIDCommMessaging</code>, <code>TSPTransport</code></td></tr>
+        <tr><td>Signing</td><td>Bridge</td><td>Trust Task signed with the admin DID (eddsa-jcs-2022); the registry signs its replies (<code>#key-1</code>)</td></tr>
+      </tbody>
+    </table>
+  </dialog>
+  <dialog id="rec-dialog">
+    <h2>Publish record <small>(DIDComm Trust Task, signed by the admin DID)</small> <button type="button" id="btn-close" class="btn">Close</button></h2>
+    <form id="rec-form">
+      <label>Record type
+        <select name="recordType">
+          <option>authorization</option>
+          <option>recognition</option>
+        </select></label>
+      <label>Authority ID <select name="authorityId" id="rec-authority" required></select></label>
+      <label>Entity ID <input name="entityId" value="did:example:acme-issuer" required></label>
+      <label>Action <input name="action" value="issue" required></label>
+      <label>Resource <input name="resource" value="employee-credential" required></label>
+      <div class="row">
+        <label class="chk" id="chk-authorized"><input type="checkbox" name="authorized" checked> authorized</label>
+        <label class="chk" id="chk-recognized" hidden><input type="checkbox" name="recognized" checked>
+          recognized</label>
+      </div>
+      <label>Context (JSON, optional) <input name="context" placeholder='{"note":"demo"}'></label>
+      <div class="row">
+        <label>Valid from (local time) <input type="datetime-local" step="1" name="validFrom"></label>
+        <label>Valid until (local time) <input type="datetime-local" step="1" name="validUntil"></label>
+      </div>
+      <div class="row">
+        <button type="button" data-mode="create" class="btn btn-primary">Insert (create)</button>
+        <button type="button" data-mode="update" class="btn btn-ghost">Update</button>
+      </div>
+      <p class="hint">The admin DID may act under its own authority, or any authority listed for it in the registry
+        ADMIN_AUTHORITIES. Insert fails if the key exists; Update fails if it does not.</p>
+    </form>
+    <p class="hint" id="rec-status"></p>
+  </dialog>
+  <div id="toast" class="answer" hidden></div>
+  <script src="app.js"></script>
+</body>
+
+</html>

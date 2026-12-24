@@ -1,0 +1,11 @@
+{
+  "name": "tr-portal",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "(lsof -ti tcp:${PORT:-3100} -sTCP:LISTEN | xargs kill 2>/dev/null; sleep 1; node server.mjs)",
+    "start:plain": "node server.mjs",
+    "test": "node --test test/*.test.mjs"
+  }
+}
