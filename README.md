@@ -267,6 +267,7 @@ affinidi-labs-tgw-get-started/
 │   ├── compose.yaml         # Run the Agent Gateway with Docker Compose (no build, no clone)
 │   └── README.md            # Full guide: local trial, server setup, backup, upgrade
 ├── TRQP/
+│   ├── README.md            # Why manage trust with Trust Tasks over DIDComm and TSP
 │   └── trust-network-manager/
 │       ├── server.mjs       # Node backend (no dependencies): TRQP queries and record API
 │       ├── transports.mjs   # Transport discovery from the registry DID document
@@ -1231,4 +1232,4 @@ A small web app that runs TRQP queries against a hosted Trust Registry and lets 
 
 **Key concepts covered:** Trust Registry, TRQP, Trust Tasks, DIDComm, TSP, Mediator, did:web discovery
 
-➡️ **[View the lab guide](TRQP/trust-network-manager/README.md)**
+➡️ **[Why this matters: managing trust with Trust Tasks](TRQP/README.md)** · **[View the lab guide](TRQP/trust-network-manager/README.md)**
