@@ -45,3 +45,4 @@ htmlcov/
 .dmypy.json
 dmypy.json
 a2a-vertex-agent/.deployed_resource_name
+.claude/*

@@ -4,6 +4,8 @@ A hands-on guide that demonstrates secure, cross-organization agent-to-agent (A2
 
 You will configure two independent organizations — **Org A (Thatcher Corp)** and **Org B (Dexter Labs)** — each with a Copilot Studio agent exposed through a Gateway A2A Proxy, and secure the communication channel between them with policy and trust.
 
+> **Start with the onboarding guide.** Prerequisites, supported features, limitations, Transit Point caller authentication and troubleshooting for one CPS agent are in the [Copilot Studio onboarding guide](../../copilot-studio/README.md). This guide applies that pattern to two organisations.
+
 > **Low-code variant:** This guide mirrors the [high-code secure-agent-communication lab](../secure-agent-communication/README.md) but replaces custom Python agents with Copilot Studio agents and eliminates the portal — testing happens via curl and CPS test chat. The gateway concepts (Fabric Connection, Trust Registry, Policy, API key auth, and Surfaces) are identical.
 
 ---
@@ -18,6 +20,7 @@ You will configure two independent organizations — **Org A (Thatcher Corp)** a
 - [Part 2 — Gateway Setup](#part-2--gateway-setup)
 - [Part 3 — Test and Validate](#part-3--test-and-validate)
 - [Comparison: High-Code vs Low-Code (CPS)](#comparison-high-code-vs-low-code-cps)
+- [Limitations](#limitations)
 - [Troubleshooting](#troubleshooting)
 
 ---
@@ -44,7 +47,7 @@ Org A (Thatcher Corp)                              Org B (Dexter Labs)
 └──────────────────────┘                          └──────────────────────┘
 ```
 
-Each gateway surface exposes an **Access Point** (inbound) and a **Transit Point** (outbound). The A2A Proxy bridges the standard A2A protocol to Copilot Studio's Direct Line API.
+Each CPS agent has one surface. The surface exposes an **Access Point** (inbound) and a **Transit Point** (outbound). The A2A Proxy bridges the standard A2A protocol to Copilot Studio's Direct Line API.
 
 ---
 
@@ -68,6 +71,7 @@ This lets CPS agents participate in the standard A2A ecosystem without any custo
 - Admin access to two Affinidi Gateways (one per org)
 - A terminal with `curl`
 - API keys for protected surface access
+- Agent Gateway v1.0.11 or later on both sides (recommended; see [Version notes](../../copilot-studio/README.md#version-notes))
 
 ---
 
@@ -77,8 +81,8 @@ This lets CPS agents participate in the standard A2A ecosystem without any custo
 copilot-studio-agent-communication/
 ├── README.md                        # This guide
 ├── gateway-config/                  # Reference surface configuration JSONs
-│   ├── Thatcher-surface.json        # Thatcher surface configuration
-│   ├── Dexter-surface.json          # Dexter surface configuration
+│   ├── Thatcher-surface.json        # Thatcher surface configuration (export)
+│   ├── Dexter-surface.json          # Dexter surface configuration (export)
 │   ├── Thatcher_surface_details.md  # Thatcher surface component details
 │   └── policies/
 │       ├── inbound-trust-check.rego # Inbound Trust Check policy
@@ -117,7 +121,7 @@ For **each** agent:
    ![Direct Line secret in Copilot Studio](./docs/images/copilot-studio-security-direct-line-secret.png)
 5. Keep the authentication option under **Security** set to **Authenticate with Microsoft**.
    ![Authenticate with Microsoft in Copilot Studio](./docs/images/copilot-studio-security-authenticate-with-microsoft.png)
-6. Copy **Entra Agent ID** and **Client Tenant ID** from the agent metadata on the same settings page.
+6. Optional: copy **Entra Agent ID** and **Client Tenant ID** from the agent metadata on the same settings page. You need them only if the A2A proxy identity type is **Entra agent**.
    ![Agent metadata in Copilot Studio security settings](./docs/images/copilot-studio-security-agent-metadata.png)
 
 > Propagation can take up to 2 hours. For quick testing, you can temporarily disable secured access.
@@ -132,6 +136,8 @@ Reference: [Configure Web Security](https://learn.microsoft.com/en-us/microsoft-
 
 This part configures both gateways with the full governance stack: Fabric Connection, Trust Registry, Policies, API key auth, A2A Proxies, and Surfaces.
 
+> To script the secrets, A2A proxies, surfaces, Transit Points, API keys and policies with the `fabric` CLI instead of the dashboard, see [Automating many agents](../../copilot-studio/README.md#automating-many-agents).
+
 ### Step 2.1 — Setup Gateways and Fabric Connection
 
 → Follow [fabric-readme.md](../../feature-guide/fabric-readme.md)
@@ -143,13 +149,11 @@ You will create:
 - A gateway for **Org B (Dexter Labs)**
 - A Fabric Connection between them using the mediator
 
-> Important: On each gateway, enable the Copilot integration option to enable the A2A proxy by navigating to **Settings -> Admin -> Feature Flags** and enabling `copilot_integration`.
-
-Also enable VP audit on each gateway from **Settings -> Security**.
+Enable VP audit on each gateway from **Settings -> Security**.
 
 ![Gateway VP audit setting](./docs/images/gateway-security-enable-vp-audit.png)
 
-![Copilot integration feature flag](./docs/images/gateway-feature-flag-copilot-integration.png)
+No feature flag is needed for A2A proxies. Earlier versions of this guide asked for a `copilot_integration` flag; current releases do not have it.
 
 ### Step 2.2 — Setup Trust Registry
 
@@ -190,23 +194,41 @@ deny_reason := "Caller failed Trust Registry verification" if {
 
 #### Transit Point outbound policy
 
+The Transit Point must check both the caller and the target. Copilot Studio cannot forward a transit token, so the Transit Point authenticates the CPS agent by API key (Step 2.5) and this policy pins it to that key.
+
 ```rego
 package surface.policy
 
 default allow := false
 
-allow if {
-  trust_registry_authorized
+cps_caller if {
+  input.transit.client.verification == "source_auth"
+  input.source_auth.method == "api_key"
+  input.source_auth.key_name == "<cps-key-id>"
 }
 
 trust_registry_authorized if {
   every r in input.trust_check_results.target { r.ok }
 }
 
+allow if {
+  cps_caller
+  trust_registry_authorized
+}
+
+deny_reason := "Caller is not allowed on this Transit Point" if {
+  not cps_caller
+}
+
 deny_reason := "Target failed Trust Registry verification" if {
+  cps_caller
   not trust_registry_authorized
 }
 ```
+
+`<cps-key-id>` is the id (`atgk_...`) of the API key issued to the local CPS agent in Step 2.4. For a JWT instead of an API key, see [Alternative: JWT caller authentication](../../copilot-studio/README.md#57-alternative-jwt-caller-authentication).
+
+The repository copy in `gateway-config/policies/transit-outbound.rego` checks the target only. Add the caller rule above before using it.
 
 ### Step 2.4 — Create Secrets and A2A Proxies
 
@@ -235,7 +257,7 @@ On **each** gateway, create one A2A proxy:
    - **Backend kind:** `copilot_direct_line`
    - **Secret:** the local Direct Line secret (from Step 1.3)
    - **Base URL:** `https://directline.botframework.com/v3/directline`
-4. In **Agent card**, fill the mandatory fields copied in Step 1.3:
+4. Optional: in **Agent card**, set the identity type to **Entra agent** and enter the values copied in Step 1.3:
    - Entra Agent ID
    - Client Tenant ID
 
@@ -251,29 +273,28 @@ Repeat on the other gateway for the other agent.
 
 > You may need to return to this step after creating the surfaces in Step 2.5.
 
-For each surface:
+For each surface, create two API keys:
 
-1. Create an API key for callers of that surface
-2. Exchange keys securely between teams
-3. Store the remote key in local secrets for transit outbound auth
+1. **Access Point key** for the peer organisation. Exchange it securely between teams. The peer stores it in their secrets and uses it as the Transit Point's Target authentication.
+2. **Transit Point key** for your own CPS agent. Name it, for example, `cps-thatcher-egress`. Note its key id (`atgk_...`) for the Transit Point policy in Step 2.3. You enter the key value in Copilot Studio in Step 2.6.
 
-**✅ Checkpoint:** Each gateway has a secret, an A2A proxy, and an exchanged API key.
+**✅ Checkpoint:** Each gateway has a Direct Line secret, an A2A proxy, a Transit Point key for its CPS agent, and the peer's Access Point key in its secrets.
 
 ### Step 2.5 — Create A2A Surfaces
 
-Create **2 surfaces per gateway** (4 total), following the same pattern as the high-code lab:
+Create **1 surface per gateway** (2 total). Each surface has an Access Point for inbound calls and a Transit Point for outbound calls.
 
 #### Thatcher Gateway Surfaces
 
 | Surface Name | Config JSON                            | Purpose                                                             |
 | ------------ | -------------------------------------- | ------------------------------------------------------------------- |
-| `Thatcher`   | `gateway-config/thatcher-surface.json` | Primary surface — Access Point for callers, Transit Point to Dexter |
+| `Thatcher`   | `gateway-config/Thatcher-surface.json` | Primary surface — Access Point for callers, Transit Point to Dexter |
 
 #### Dexter Gateway Surfaces
 
 | Surface Name | Config JSON                          | Purpose                                                               |
 | ------------ | ------------------------------------ | --------------------------------------------------------------------- |
-| `Dexter`     | `gateway-config/dexter-surface.json` | Primary surface — Access Point for callers, Transit Point to Thatcher |
+| `Dexter`     | `gateway-config/Dexter-surface.json` | Primary surface — Access Point for callers, Transit Point to Thatcher |
 
 #### How to Create a Surface
 
@@ -289,7 +310,8 @@ Create **2 surfaces per gateway** (4 total), following the same pattern as the h
 - **Managed Agent:** Set target to the local A2A Proxy created in Step 2.4
 - **Endpoint type:** Via A2A proxy -> select your proxy
 - **Transit Point:** Select the remote gateway and remote surface using the remote gateway name and remote surface dropdowns.
-- **Caller auth:** Configure the surface to require the API key created above
+- **Caller auth (Access Point):** Require the API key created above.
+- **Transit Point caller auth:** Turn **Require transit token** off. Under **Who can call this Transit Point**, select API Key Provider with header `X-API-Key`. Set the Transit Point identity to **From API Key**. See [Part 5 of the onboarding guide](../../copilot-studio/README.md#53-add-the-transit-point-to-the-surface).
 - **Target auth:** Configure the Transit Point to use the secret created for the other gateway's surface access point.
 - **Policy:** Select the inbound/transit policies created in Step 2.3
 - **Trust Check:** Select Trust Registry, then set the Authority ID and Entity ID
@@ -300,6 +322,8 @@ After creating the surfaces, note:
 
 - **Access Point URL** for each primary surface
 - **Transit Point outbound path** for cross-org routing
+
+> The JSON files in `gateway-config/` were exported before Transit Point caller authentication was added to this guide. Their Transit Points have no `source_auth`, and take identity from the `x-ms-*` request headers (`from_payload`), which any caller can set. Gateway v1.0.4 and later refuse to save such a Transit Point unless it is marked open. Add caller authentication as described above. <!-- TODO: re-export both surfaces after adding Transit Point source_auth -->
 
 **✅ Checkpoint:** 2 surfaces created (1 per gateway), all active.
 
@@ -318,11 +342,14 @@ Confirm the following before connecting the agents:
 - **Thatcher:** `You are Thatcher. You provide information to other agents. You always respond with your name.`
 - **Dexter:** `You are Dexter. You always respond with your name.`
 
-4. The Transit Point agent card URL is reachable, for example:
+4. The Transit Point agent card URL is reachable with the Transit Point key, for example:
 
-```text
-https://<gateway-domain>/outbound/agents/transitpoint/to-dexter/.well-known/agent-card.json
+```bash
+curl -s "https://<gateway-domain>/outbound/agents/transitpoint/to-dexter/.well-known/agent-card.json" \
+  -H "X-API-Key: <thatcher-transit-point-key>"
 ```
+
+Without the key, the Transit Point answers `401`.
 
 5. Thatcher authentication is set to **Authenticate with Microsoft**.
 6. Dexter authentication is set to **No authentication** or **Authenticate manually**.
@@ -337,27 +364,28 @@ https://<gateway-domain>/outbound/agents/transitpoint/to-dexter/.well-known/agen
 
 ![Add external agent in Copilot Studio](./docs/images/copilot-studio-add-external-agent.png)
 
-3. Add the Thatcher Transit Point URL. Make sure the agent card URL is working in the browser first.
-4. Ignore the Copilot Studio validation error if the agent card URL opens correctly in the browser.
+3. Add the URL of **Thatcher's own** Transit Point (the one that routes to Dexter). Check the agent card with curl first, as above.
+4. If Copilot Studio shows a validation error but the card loads with curl and the key, continue. <!-- TODO verify: whether CPS sends the configured credential when it fetches the agent card -->
 5. Provide a name and description.
-6. Set **Authentication -> OAuth 2.0 -> Manual**.
-7. Add the details from your Entra auth project.
+6. Set authentication to API key, header `X-API-Key`, with the Thatcher Transit Point key from Step 2.4. <!-- TODO verify: exact Copilot Studio labels for API key authentication on an Agent2Agent connection -->
+
+To use an Entra token instead, set **Authentication -> OAuth 2.0 -> Manual** and configure the Transit Point for JWT Bearer, as in [Alternative: JWT caller authentication](../../copilot-studio/README.md#57-alternative-jwt-caller-authentication).
 
 ![Manual OAuth configuration for external agent](./docs/images/copilot-studio-agent-connection-oauth-manual.png)
 
-8. After the connection is created, verify it appears correctly.
+7. After the connection is created, verify it appears correctly.
 
 ![External agent connection created](./docs/images/copilot-studio-agent-connection-created.png)
 
-9. Go to **Thatcher -> Settings -> Connection settings** and click **Connect** for the newly added Dexter agent.
+8. Go to **Thatcher -> Settings -> Connection settings** and click **Connect** for the newly added Dexter agent.
 
 ![Connection settings connect button](./docs/images/copilot-studio-connection-settings-connect.png)
 
-10. Verify the connection status.
+9. Verify the connection status.
 
 ![External agent connection verified](./docs/images/copilot-studio-connection-verified.png)
 
-11. Open a new test chat panel and test the connection with a prompt such as `test connection with dexter agent`.
+10. Open a new test chat panel and test the connection with a prompt such as `test connection with dexter agent`.
 
 ## Part 3 — Test and Validate
 
@@ -380,26 +408,31 @@ On the Dexter gateway side, the audit log should also show the activity.
 
 > Whether cross-org forwarding works depends on your CPS agent's instructions and topic routing. Configure one agent's topic to recognize forwarding intent and invoke the peer via the Transit Point path.
 
-### Step 3.3 — Governance Validation
+### Step 3.2 — Governance Validation
 
 On each gateway, confirm:
 
 | Check                            | Where                              |
 | -------------------------------- | ---------------------------------- |
+| Transit Point caller auth        | Audit log: caller admitted, or `auth_failed` |
 | Trust Check results (allow/deny) | Surface → Monitoring / Logs        |
 | Policy decisions with reasons    | Surface → Monitoring / Logs        |
 | A2A Proxy activity               | Proxy → Logs                       |
 | Fabric connection healthy        | Connections → Gateways → Heartbeat |
 
-### Step 3.4 — CPS Test Chat
+### Step 3.3 — Access Point with curl
 
-You can also test from inside Copilot Studio:
+The CPS test chat does not pass through your own Access Point. To test inbound governance, call each Access Point with the peer's API key:
 
-1. Open your agent in CPS
-2. Use the built-in **Test your agent** panel
-3. Send a message — it will route through Direct Line → A2A Proxy → Surface
+```bash
+curl -s -X POST "<ACCESS_POINT_URL>" \
+  -H "Content-Type: application/json" \
+  -H "A2A-Version: 1.0" \
+  -H "Authorization: <ACCESS_POINT_API_KEY>" \
+  -d '{"jsonrpc":"2.0","id":"1","method":"SendMessage","params":{"message":{"messageId":"m1","role":"ROLE_USER","parts":[{"text":"Hello"}]}}}'
+```
 
-> Note: CPS test chat bypasses the gateway Access Point. Use curl for full end-to-end governance validation.
+The path is Access Point → A2A Proxy → Direct Line → CPS agent.
 
 **✅ Done criteria:**
 
@@ -423,6 +456,17 @@ You can also test from inside Copilot Studio:
 
 ---
 
+## Limitations
+
+The full list, with recommended approaches, is in the [onboarding guide](../../copilot-studio/README.md#known-limitations). The ones that shape this lab:
+
+- Copilot Studio cannot forward the gateway transit token. Each Transit Point uses caller authentication (API key or JWT) instead.
+- Copilot Studio does not pass the end user's token, so policies apply to the agent, not the user.
+- The A2A proxy has no streaming and no task methods, and starts a new Direct Line conversation for each request.
+- New A2A proxy surfaces accept A2A 1.0 only. <!-- TODO verify: which A2A version CPS sends on an Agent2Agent connection, and whether Thatcher-to-Dexter works through Dexter's 1.0-only proxy surface without changes -->
+
+---
+
 ## Troubleshooting
 
 | Problem                    | Cause                                                            | Fix                                                  |
@@ -433,24 +477,8 @@ You can also test from inside Copilot Studio:
 | A2A Proxy returns 5xx      | Invalid Direct Line secret or CPS agent not published            | Verify secret and check agent is published in CPS    |
 | Empty response from proxy  | CPS agent doesn't understand the message                         | Check agent topics/instructions in CPS               |
 | Timeout                    | Fabric connection down or target surface inactive                | Check Connections → Gateways heartbeat status        |
+| 401 at the Transit Point   | CPS sent no Transit Point key, or the wrong header               | Check the CPS connection uses `X-API-Key` and the right key |
+| 403 at the Transit Point   | Transit Point policy denied the caller or the target             | Read `deny_reason`; check the key id in the policy and the Trust Registry |
+| 400 saving the surface     | Transit Point has no transit token and no caller authentication  | Add Transit Point caller authentication (Step 2.5)  |
 
----
-
-## Your TODO Checklist
-
-These are the action items to complete this guide:
-
-- [ ] Create two Copilot Studio agents (Thatcher and Dexter)
-- [ ] Obtain Direct Line secrets for both agents
-- [ ] Set up two gateways with Fabric Connection (follow feature guides)
-- [ ] Configure Trust Registry on both gateways
-- [ ] Create inbound and transit policies on both gateways
-- [ ] Create API keys for protected surfaces on both gateways
-- [ ] Create secrets and A2A proxies on both gateways
-- [ ] Exchange Access Point API keys between Thatcher and Dexter
-- [ ] Export surface config JSONs and add to `gateway-config/`
-- [ ] Create 4 surfaces (2 per gateway) using the JSON configs
-- [ ] Test with curl against both Access Points
-- [ ] Validate cross-org forwarding through Transit Point
-- [ ] Capture screenshots for `docs/images/`
-- [ ] Replace placeholder image references with actual screenshots
+More rows, including A2A proxy error codes, are in the [onboarding guide](../../copilot-studio/README.md#troubleshooting).

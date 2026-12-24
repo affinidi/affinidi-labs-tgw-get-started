@@ -194,7 +194,7 @@
               }
             ]
           },
-          "trust_check_lis t": [
+          "trust_check_list": [
             {
               "id": "a897b27b-3575-47e9-8ce6-5f02e33cbff7",
               "trust_registry_id": "a17a1083-a7c7-4b7a-8590-b02fc51f468c",

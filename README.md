@@ -587,7 +587,7 @@ To change settings such as the ports, copy the example file with `cp .env.exampl
 
 Copilot Studio agents do not support A2A ingress by default. To expose a Copilot Studio agent to A2A clients, route traffic through Agent Gateway using an A2A proxy and surface.
 
-Use the step-by-step guide in [copilot-studio/](copilot-studio/).
+Use the onboarding guide in [copilot-studio/](copilot-studio/). It covers ingress through an Access Point, egress through a Transit Point with caller authentication, prerequisites, limitations, version notes and troubleshooting.
 
 ---
 
